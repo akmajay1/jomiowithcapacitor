@@ -8,6 +8,8 @@ import ContentSectionRenderer from '@/components/ContentSectionRenderer'
 import ProductQuickView from '@/components/ProductQuickView'
 import { useAuthStore } from '@/stores/authStore'
 import LoginModal from '@/components/LoginModal'
+import { useCartStore } from '@/stores/cartStore'
+import { Button } from '@/components/ui/button'
 
 interface Product {
   product_id: string
@@ -26,8 +28,9 @@ const HomePage = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [showLoginModal, setShowLoginModal] = useState(false)
-  const { user } = useAuthStore()
-  const { 
+  const { user } = useAuthStore();
+  const { addItem } = useCartStore();
+  const {
     selectedCategory,
     fetchHeaderBackground,
     fetchBannerStrips,
@@ -143,8 +146,16 @@ const HomePage = () => {
         isOpen={showLoginModal}
         onClose={() => setShowLoginModal(false)}
       />
+      <Button onClick={() => {
+        addItem({
+          product_id: 'sample-product',
+          name: 'Sample Product',
+          price_string: '₹100',
+          image_url: null
+        });
+      }}>Add Sample Product to Cart</Button>
     </div>
-  )
+  );
 }
 
 export default HomePage
