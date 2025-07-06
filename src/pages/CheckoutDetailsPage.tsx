@@ -15,6 +15,7 @@ import { Separator } from '@/components/ui/separator'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ArrowLeft, MapPin, Clock, CreditCard, ShoppingBag, Loader2, AlertCircle } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { invokeFunction } from "../services/api";
 
 interface DeliveryOption {
   type: string
@@ -105,7 +106,7 @@ const CheckoutDetailsPage = () => {
       setOptionsError(null)
       console.log('Fetching delivery options...')
       
-      const { data, error } = await supabase.functions.invoke('get-available-delivery-options')
+      const { data, error } = await invokeFunction('get-available-delivery-options')
       
       if (error) throw error
       
@@ -132,7 +133,7 @@ const CheckoutDetailsPage = () => {
 
     try {
       console.log('Calculating delivery charge...')
-      const { data, error } = await supabase.functions.invoke('calculate-delivery-charge', {
+      const { data, error } = await invokeFunction('calculate-delivery-charge', {
         body: { p_customer_lat: deliveryLat, p_customer_lon: deliveryLng }
       })
       
@@ -178,12 +179,12 @@ const CheckoutDetailsPage = () => {
       let result
       if (user) {
         console.log('Creating authenticated order...')
-        result = await supabase.functions.invoke('create-authenticated-order', {
+        result = await invokeFunction('create-authenticated-order', {
           body: orderData
         })
       } else {
         console.log('Creating guest order...')
-        result = await supabase.functions.invoke('create-guest-order', {
+        result = await invokeFunction('create-guest-order', {
           body: orderData
         })
       }

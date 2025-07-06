@@ -1,8 +1,12 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { MapPin, Navigation, Loader2, Target } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { MapPin } from "lucide-react";
+import { supabase } from "../lib/supabase";
+import { Geolocation } from '@capacitor/geolocation';
+import { Capacitor } from '@capacitor/core';
+import { useLocationStore } from "../stores/locationStore";
+import { invokeFunction } from "../services/api";
 
 interface LocationSelectorProps {
   onLocationSelect: (lat: number, lng: number, locationName: string) => void
@@ -41,7 +45,7 @@ const LocationSelector = ({ onLocationSelect, initialPosition, selectedPosition 
       console.log('Getting location name for:', lat, lng)
       
       // Try Supabase Edge Function first
-      const { data, error } = await supabase.functions.invoke('get-location-name', {
+      const { data, error } = await invokeFunction('get-location-name', {
         body: { latitude: lat, longitude: lng }
       })
       
@@ -101,41 +105,59 @@ const LocationSelector = ({ onLocationSelect, initialPosition, selectedPosition 
     }
   }
 
-  const getCurrentLocation = () => {
-    setIsLocating(true)
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          if (!isMountedRef.current) return
-          
-          const { latitude, longitude } = position.coords
-          console.log('Got current location:', latitude, longitude)
-          handleLocationChange(latitude, longitude)
-          
-          // Update map if loaded
-          if (mapInstanceRef.current) {
-            const newPos = { lat: latitude, lng: longitude }
-            mapInstanceRef.current.setCenter(newPos)
+  const getCurrentLocation = async () => {
+    setIsLocating(true);
+    const { setLocationPermission } = useLocationStore.getState();
+
+    try {
+      let hasPermission = false;
+      if (Capacitor.isNativePlatform()) {
+        const status = await Geolocation.checkPermissions();
+        if (status.location === 'granted') {
+          hasPermission = true;
+        } else {
+          const requestStatus = await Geolocation.requestPermissions();
+          if (requestStatus.location === 'granted') {
+            hasPermission = true;
           }
-          
-          setIsLocating(false)
-        },
-        (error) => {
-          console.error('Error getting current location:', error)
-          if (isMountedRef.current) {
-            setIsLocating(false)
-            alert('Unable to get your current location. Please select on the map.')
-          }
-        },
-        {
+        }
+      } else {
+        // Web platform uses standard navigator.geolocation
+        if (navigator.geolocation) {
+          hasPermission = true; // Assume permission is handled by browser
+        }
+      }
+
+      setLocationPermission(hasPermission);
+
+      if (hasPermission) {
+        const position = await Geolocation.getCurrentPosition({
           enableHighAccuracy: true,
           timeout: 10000,
           maximumAge: 300000,
+        });
+
+        if (!isMountedRef.current) return;
+
+        const { latitude, longitude } = position.coords;
+        console.log('Got current location:', latitude, longitude);
+        handleLocationChange(latitude, longitude);
+
+        // Update map if loaded
+        if (mapInstanceRef.current) {
+          const newPos = { lat: latitude, lng: longitude };
+          mapInstanceRef.current.setCenter(newPos);
         }
-      )
-    } else {
-      setIsLocating(false)
-      alert('Geolocation is not supported by this browser.')
+      } else {
+        alert('Location access denied. Please enable location permissions in your device settings.');
+      }
+    } catch (error) {
+      console.error('Error getting current location:', error);
+      alert('Unable to get your current location. Please ensure location services are enabled and permissions are granted.');
+    } finally {
+      if (isMountedRef.current) {
+        setIsLocating(false);
+      }
     }
   }
 
