@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react'
 import { useHomeStore } from '@/stores/homeStore'
 import DynamicHeader from '@/components/DynamicHeader'
-import CategoryScroller from '@/components/CategoryScroller'
 import BannerStrip from '@/components/BannerStrip'
 import ContentSectionRenderer from '@/components/ContentSectionRenderer'
 import ProductQuickView from '@/components/ProductQuickView'
@@ -35,20 +34,15 @@ const HomePage = () => {
     fetchHeaderBackground,
     fetchBannerStrips,
     fetchHomeContentSections,
-    isHeaderSticky,
-    headerBackground
+    fetchCategories
   } = useHomeStore()
 
   useEffect(() => {
     fetchHeaderBackground()
     fetchBannerStrips()
     fetchHomeContentSections()
-  }, [fetchHeaderBackground, fetchBannerStrips, fetchHomeContentSections])
-
-  const handleSearch = (query: string) => {
-    setSearchQuery(query)
-    // TODO: Implement search results with interspersed content
-  }
+    fetchCategories()
+  }, [fetchHeaderBackground, fetchBannerStrips, fetchHomeContentSections, fetchCategories])
 
   const handleQuickView = (product: Product) => {
     setSelectedProduct(product)
@@ -58,10 +52,8 @@ const HomePage = () => {
     setSelectedProduct(null)
   }
 
-  // For login modal from profile button
   const handleProfileClick = () => {
     if (!user) setShowLoginModal(true)
-    // else: user is authenticated; let DynamicHeader's /profile link handle
   }
 
   const transformProductForQuickView = (product: Product) => {
@@ -75,46 +67,10 @@ const HomePage = () => {
     }
   }
 
-  const getHeaderStyle = () => {
-    if (!headerBackground) return {}
-    
-    if (headerBackground.background_image_url) {
-      return {
-        backgroundImage: `url(${headerBackground.background_image_url})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
-      }
-    }
-    
-    if (headerBackground.background_color_hex) {
-      return {
-        backgroundColor: headerBackground.background_color_hex
-      }
-    }
-    
-    return {}
-  }
-
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Full-width header background */}
-      <div 
-        className="relative w-full"
-        style={getHeaderStyle()}
-      >
-        {/* Desktop-constrained header content */}
-        <div className="w-full max-w-screen-xl mx-auto">
-          <DynamicHeader
-            onProfileClick={handleProfileClick}
-          />
-
-          {/* Category Scroller - Inside the background area but constrained */}
-          <div className={isHeaderSticky ? 'mb-32' : ''}>
-            <CategoryScroller />
-          </div>
-        </div>
-      </div>
+      {/* Header with integrated background and category scroller */}
+      <DynamicHeader onProfileClick={handleProfileClick} />
 
       {/* Full-width banner strip */}
       <BannerStrip />
@@ -141,7 +97,6 @@ const HomePage = () => {
         />
       )}
 
-      {/* LoginModal for profile button */}
       <LoginModal
         isOpen={showLoginModal}
         onClose={() => setShowLoginModal(false)}

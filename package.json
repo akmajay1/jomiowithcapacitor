@@ -13,8 +13,13 @@
   "dependencies": {
     "@capacitor/android": "^7.4.0",
     "@capacitor/app": "^7.0.1",
+<<<<<<< HEAD
     "@capacitor/cli": "^7.4.0",
     "@capacitor/core": "^7.4.0",
+=======
+    "@capacitor/core": "^7.3.0",
+    "@capacitor/http": "^0.0.2",
+>>>>>>> c95f5ba4a9fe1963ab418ba8822ee989a0bc7241
     "@hookform/resolvers": "^3.9.0",
     "@radix-ui/react-accordion": "^1.2.0",
     "@radix-ui/react-alert-dialog": "^1.1.1",

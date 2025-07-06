@@ -2,60 +2,46 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
-import { useAppStore } from '@/stores/appStore'
 import Header from '@/components/Header'
 import ProductCard from '@/components/ProductCard'
 import DynamicContentSection from '@/components/DynamicContentSection'
+import ProductQuickView from '@/components/ProductQuickView'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Search, AlertCircle } from 'lucide-react'
 
 interface Product {
   product_id: string
+  id: string
   name: string
-  description?: string
+  description: string | null
   price_string: string
   numeric_price: number
   unit_type: string
-  image_url?: string
+  image_url: string | null
   category_id?: string
   is_active: boolean
   availability_status: string
-}
-
-interface ContentSection {
-  content_section_id: string
-  title: string
-  section_type: string
-  display_order: number
-  section_items: any[]
-  _type?: string
 }
 
 const SearchResultsPage = () => {
   const [searchParams] = useSearchParams()
   const searchTerm = searchParams.get('q') || ''
   
-  const [combinedResults, setCombinedResults] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const [displayItems, setDisplayItems] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  
-  const { isSupabaseReady, isRecoveringSession } = useAppStore()
 
   useEffect(() => {
-    // DO NOT FETCH if Supabase is not ready or if there's no search term
-    if (!isSupabaseReady || !searchTerm || isRecoveringSession) {
-      if (!searchTerm) {
-        setIsLoading(false)
-        setCombinedResults([])
-      }
+    if (!searchTerm) {
+      setDisplayItems([])
+      setIsLoading(false)
       return
     }
     
     fetchSearchResults()
-  }, [searchTerm, isSupabaseReady, isRecoveringSession])
+  }, [searchTerm])
 
-  // COMPLETELY REWRITTEN SEARCH RESULTS FETCHING WITH PARALLEL QUERIES
   const fetchSearchResults = async () => {
     try {
       setIsLoading(true)
@@ -63,12 +49,12 @@ const SearchResultsPage = () => {
       
       console.log('Fetching search results for:', searchTerm)
       
-      // PARALLEL FETCHES using Promise.all for better performance
+      // Parallel fetches for better performance
       const [productResponse, dynamicContentResponse] = await Promise.all([
-        // Fetch 1: Product search results using RPC function
+        // Fetch product search results
         supabase.rpc('search_products', { search_term: searchTerm }),
         
-        // Fetch 2: Interspersed dynamic content for search results
+        // Fetch interspersed dynamic content
         supabase
           .from('home_content_sections')
           .select(`
@@ -88,7 +74,7 @@ const SearchResultsPage = () => {
         throw new Error(`Product search failed: ${productResponse.error.message}`)
       }
 
-      // Handle dynamic content response (warn but don't fail if this errors)
+      // Handle dynamic content response (warn but don't fail)
       if (dynamicContentResponse.error) {
         console.warn('Failed to fetch dynamic content:', dynamicContentResponse.error)
       }
@@ -101,33 +87,26 @@ const SearchResultsPage = () => {
         dynamicContent: dynamicContent.length 
       })
       
-      // MERGE LOGIC: Insert dynamic content blocks at intervals
-      let finalResults = [...products]
+      // Merge logic: Insert dynamic content blocks at intervals
+      let combinedList = [...products]
       
-      // Insert dynamic content after every 6th product
-      dynamicContent.forEach((contentBlock, index) => {
-        const insertPosition = (index + 1) * 6 + index
-        if (insertPosition < finalResults.length) {
-          finalResults.splice(insertPosition, 0, { 
-            ...contentBlock, 
-            _type: 'content_section' 
-          })
+      // Insert dynamic blocks into the product list at intervals
+      dynamicContent.forEach((block, index) => {
+        const insertAt = ((index + 1) * 6) + index // Insert after every 6 products
+        if (insertAt < combinedList.length) {
+          combinedList.splice(insertAt, 0, { type: 'DYNAMIC_SECTION', data: block })
         } else {
-          // If there are not enough products, append to the end
-          finalResults.push({ 
-            ...contentBlock, 
-            _type: 'content_section' 
-          })
+          combinedList.push({ type: 'DYNAMIC_SECTION', data: block })
         }
       })
       
-      setCombinedResults(finalResults)
-      console.log('Combined results set successfully. Total items:', finalResults.length)
+      setDisplayItems(combinedList)
+      console.log('Combined results set successfully. Total items:', combinedList.length)
       
     } catch (error: any) {
       console.error('Search failed:', error)
       setError(error.message || 'Search failed. Please try again.')
-      setCombinedResults([])
+      setDisplayItems([])
     } finally {
       setIsLoading(false)
     }
@@ -138,8 +117,12 @@ const SearchResultsPage = () => {
     console.log('Quick view for product:', product.name)
   }
 
+  const handleCloseQuickView = () => {
+    setSelectedProduct(null)
+  }
+
   const renderSearchResults = () => {
-    if (isLoading || isRecoveringSession) {
+    if (isLoading) {
       return (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
           {[...Array(12)].map((_, index) => (
@@ -179,7 +162,7 @@ const SearchResultsPage = () => {
       )
     }
 
-    if (combinedResults.length === 0) {
+    if (displayItems.length === 0) {
       return (
         <div className="text-center py-12">
           <Search className="w-16 h-16 text-gray-300 mx-auto mb-4" />
@@ -191,29 +174,27 @@ const SearchResultsPage = () => {
 
     return (
       <div className="space-y-6">
-        {/* RENDER COMBINED RESULTS with proper type checking */}
-        {combinedResults.map((item, index) => {
+        {displayItems.map((item, index) => {
           // Check if this is a content section or a product
-          if (item._type === 'content_section') {
+          if (item.type === 'DYNAMIC_SECTION') {
             return (
               <DynamicContentSection
-                key={`content-${item.content_section_id}-${index}`}
-                sectionData={item}
+                key={`content-${item.data.id}-${index}`}
+                sectionData={item.data}
                 onQuickView={handleQuickView}
               />
             )
           }
           
           // Regular product - render in a grid container if it's the first in a group
-          const isFirstInGroup = index === 0 || combinedResults[index - 1]._type === 'content_section'
-          const isLastInGroup = index === combinedResults.length - 1 || combinedResults[index + 1]._type === 'content_section'
+          const isFirstInGroup = index === 0 || displayItems[index - 1]?.type === 'DYNAMIC_SECTION'
           
           if (isFirstInGroup) {
             // Find all consecutive products starting from this index
             const productGroup = []
             let currentIndex = index
-            while (currentIndex < combinedResults.length && !combinedResults[currentIndex]._type) {
-              productGroup.push(combinedResults[currentIndex])
+            while (currentIndex < displayItems.length && !displayItems[currentIndex]?.type) {
+              productGroup.push(displayItems[currentIndex])
               currentIndex++
             }
             
@@ -222,7 +203,10 @@ const SearchResultsPage = () => {
                 {productGroup.map((product, prodIndex) => (
                   <ProductCard
                     key={`product-${product.product_id}-${index + prodIndex}`}
-                    product={product}
+                    product={{
+                      ...product,
+                      id: product.product_id
+                    }}
                     onQuickView={handleQuickView}
                   />
                 ))}
@@ -230,7 +214,6 @@ const SearchResultsPage = () => {
             )
           }
           
-          // Skip individual products that are part of a group
           return null
         })}
       </div>
@@ -247,9 +230,9 @@ const SearchResultsPage = () => {
             <h1 className="text-xl font-semibold text-gray-900">
               Search results for "{searchTerm}"
             </h1>
-            {!isLoading && !isRecoveringSession && combinedResults.length > 0 && (
+            {!isLoading && displayItems.length > 0 && (
               <p className="text-sm text-gray-600 mt-1">
-                Found {combinedResults.filter(item => !item._type).length} products
+                Found {displayItems.filter(item => !item.type).length} products
               </p>
             )}
           </div>
@@ -257,6 +240,14 @@ const SearchResultsPage = () => {
         
         {renderSearchResults()}
       </div>
+
+      {selectedProduct && (
+        <ProductQuickView
+          product={selectedProduct}
+          isOpen={!!selectedProduct}
+          onClose={handleCloseQuickView}
+        />
+      )}
     </div>
   )
 }
