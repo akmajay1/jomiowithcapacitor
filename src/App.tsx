@@ -1,4 +1,3 @@
-
 import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/stores/authStore'
@@ -19,6 +18,10 @@ import OrderSuccessPage from '@/pages/OrderSuccessPage'
 import OrderFailurePage from '@/pages/OrderFailurePage'
 import NotFound from '@/pages/NotFound'
 import SearchResultsPage from "@/pages/SearchResultsPage"
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { App as CapacitorApp } from '@capacitor/app';
+import { supabase } from '@/lib/supabase';
+
 
 function AppWithRouter() {
   const navigate = useNavigate()
@@ -29,12 +32,33 @@ function AppWithRouter() {
     initialize()
   }, [initialize])
 
+  useEffect(() => {
+    const handleAppStateChange = (state: { isActive: boolean }) => {
+      if (state.isActive) {
+        supabase.auth.refreshSession();
+      }
+    };
+
+    const appStateListener = CapacitorApp.addListener('appStateChange', handleAppStateChange);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        supabase.auth.refreshSession();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      appStateListener.remove();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   // Capacitor back button handling only
   useEffect(() => {
     const setupBackButtonHandler = async () => {
       try {
-        const { App: CapacitorApp } = await import('@capacitor/app')
-        
         const backButtonListener = await CapacitorApp.addListener('backButton', () => {
           const currentPath = location.pathname
           
@@ -60,41 +84,57 @@ function AppWithRouter() {
     }
   }, [navigate, location.pathname])
 
+  useEffect(() => {
+    const setStatusBar = async () => {
+      try {
+        await StatusBar.setBackgroundColor({ color: '#FFFFFF' });
+        await StatusBar.setStyle({ style: Style.Light });
+      } catch (e) {
+        console.log('StatusBar plugin not available, running in web browser.', e);
+      }
+    };
+
+    setStatusBar();
+  }, []);
+
   if (!isInitialized) {
     return <SplashScreen />
   }
 
   return (
-    <>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/cart" element={<CartPage />} />
-        <Route path="/wishlist" element={<WishlistPage />} />
-        
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/profile/edit" element={<ProfileEditPage />} />
-        <Route path="/profile/orders" element={<OrderHistoryPage />} />
-        <Route path="/profile/addresses" element={<AddressesPage />} />
+    <div className="flex flex-col h-screen">
+      
+      <div className="flex-grow overflow-y-auto">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/edit" element={<ProfileEditPage />} />
+          <Route path="/profile/orders" element={<OrderHistoryPage />} />
+          <Route path="/profile/addresses" element={<AddressesPage />} />
 
-        <Route 
-          path="/select-address" 
-          element={user ? <SelectAddressPage /> : <Navigate to="/set-delivery-location" />} 
-        />
-        <Route path="/set-delivery-location" element={<DeliveryLocationPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
-        
-        <Route path="/order-placed-successfully" element={<OrderSuccessPage />} />
-        <Route path="/order-successful/:orderId" element={<Navigate to="/order-placed-successfully" />} />
-        <Route path="/order-confirmation/success/:orderId" element={<Navigate to="/order-placed-successfully" />} />
-        <Route path="/order-confirmation/failure" element={<OrderFailurePage />} />
+          <Route 
+            path="/select-address" 
+            element={user ? <SelectAddressPage /> : <Navigate to="/set-delivery-location" />} 
+          />
+          <Route path="/set-delivery-location" element={<DeliveryLocationPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          
+          <Route path="/order-placed-successfully" element={<OrderSuccessPage />} />
+          <Route path="/order-successful/:orderId" element={<Navigate to="/order-placed-successfully" />} />
+          <Route path="/order-confirmation/success/:orderId" element={<Navigate to="/order-placed-successfully" />} />
+          <Route path="/order-confirmation/failure" element={<OrderFailurePage />} />
 
-        <Route path="/search" element={<SearchResultsPage />} />
-        
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      <BottomNavigation />
-    </>
-  )
+          <Route path="/search" element={<SearchResultsPage />} />
+          
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </div>
+      {location.pathname !== '/set-delivery-location' && <BottomNavigation />}
+    </div>
+  );
 }
 
 function App() {

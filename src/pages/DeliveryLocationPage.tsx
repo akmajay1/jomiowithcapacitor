@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
@@ -21,6 +21,7 @@ const DeliveryLocationPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapInstance, setMapInstance] = useState<any>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if ('geolocation' in navigator) {
@@ -34,15 +35,29 @@ const DeliveryLocationPage = () => {
     }
   }, []);
 
+  // Define a global callback for Google Maps API
+  window.initMapCallback = () => {
+    console.log('Google Maps API global callback (initMapCallback) executed.');
+    // Dispatch a custom event to notify React component that API is ready
+    window.dispatchEvent(new Event('googleMapsApiLoaded'));
+  };
+
   useEffect(() => {
-    let scriptLoaded = false;
-    
-    const initMap = () => {
-      const mapElement = document.getElementById('delivery-map');
-      if (!mapElement || !window.google?.maps || scriptLoaded) return;
+    const initMap = (mapElement: HTMLDivElement) => {
+      console.log('initMap called with mapElement:', mapElement);
+      if (!window.google?.maps) {
+        console.log('Google Maps API not ready. Retrying...');
+        return;
+      }
+
+      if (mapInstance) {
+        console.log('Map already initialized. Skipping re-initialization.');
+        setMapLoaded(true);
+        return;
+      }
 
       try {
-        console.log('Initializing map...');
+        console.log('Attempting to initialize new Google Map instance...');
         const map = new window.google.maps.Map(mapElement, {
           center: { lat: 25.9716, lng: 85.5946 },
           zoom: 16,
@@ -53,6 +68,7 @@ const DeliveryLocationPage = () => {
           fullscreenControl: false,
           disableDefaultUI: true,
         });
+        console.log('Google Map instance created.');
 
         setMapInstance(map);
 
@@ -66,7 +82,6 @@ const DeliveryLocationPage = () => {
               const lng = center.lng();
               console.log('Map center changed:', lat, lng);
               
-              // Get address using geocoding
               const geocoder = new window.google.maps.Geocoder();
               geocoder.geocode({ location: { lat, lng } }, (results: any, status: any) => {
                 if (status === 'OK' && results && results[0]) {
@@ -88,32 +103,79 @@ const DeliveryLocationPage = () => {
         });
 
         setMapLoaded(true);
-        console.log('Map initialized successfully');
+        console.log('Map initialized successfully and mapLoaded set to true.');
       } catch (error) {
         console.error('Map initialization error:', error);
         setMapLoaded(false);
       }
     };
 
-    if (window.google?.maps) {
-      initMap();
-    } else {
+    const loadGoogleMapsScript = () => {
+      console.log('loadGoogleMapsScript called.');
+      if (window.google?.maps) {
+        console.log('Google Maps script already loaded.');
+        if (mapRef.current) {
+          initMap(mapRef.current);
+        }
+        return;
+      }
+
       const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
       if (!existingScript) {
+        console.log('Google Maps script not found. Appending new script.');
         const script = document.createElement('script');
-        script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyDUMzd5GLeuk4sQ85HhxcyaJQdfZpNry_Q&libraries=places&loading=async`;
-        script.onload = () => {
-          scriptLoaded = true;
-          initMap();
-        };
+        script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyDUMzd5GLeuk4sQ85HhxcyaJQdfZpNry_Q&libraries=places&loading=async&callback=initMapCallback`;
         script.onerror = () => {
-          console.error('Failed to load Google Maps');
+          console.error('Failed to load Google Maps script.');
           setMapLoaded(false);
         };
         document.head.appendChild(script);
+      } else {
+        console.log('Existing Google Maps script found. Waiting for it to load.');
+        // If script exists but not loaded yet (e.g., async loading), wait for it
+        // Or if it's already loaded, initMap will be called by the onload handler
+        // if it hasn't been already.
+        if (existingScript.readyState) { // For IE
+          existingScript.onreadystatechange = function() {
+            if (existingScript.readyState === "loaded" || existingScript.readyState === "complete") {
+              existingScript.onreadystatechange = null;
+              console.log('Existing Google Maps script ready (IE).');
+              if (mapRef.current) {
+                initMap(mapRef.current);
+              }
+            }
+          };
+        } else { // Others
+          // We don't need to set onload here because the callback will handle it
+        }
       }
+    };
+
+    const handleGoogleMapsApiLoaded = () => {
+      console.log('googleMapsApiLoaded event received.');
+      if (mapRef.current) {
+        initMap(mapRef.current);
+      }
+    };
+
+    window.addEventListener('googleMapsApiLoaded', handleGoogleMapsApiLoaded);
+
+    if (mapRef.current) {
+      console.log('mapRef.current is available. Calling loadGoogleMapsScript.');
+      loadGoogleMapsScript();
+    } else {
+      console.log('mapRef.current is not yet available.');
     }
-  }, []);
+
+    // Cleanup function to prevent memory leaks if component unmounts
+    return () => {
+      console.log('DeliveryLocationPage unmounting. Cleaning up map instance.');
+      window.removeEventListener('googleMapsApiLoaded', handleGoogleMapsApiLoaded);
+      if (mapInstance) {
+        setMapInstance(null);
+      }
+    };
+  }, [mapInstance, mapRef.current]);
 
   const showNicknameField = !!user;
 
@@ -222,6 +284,7 @@ const DeliveryLocationPage = () => {
       {/* Full-screen map */}
       <div className="flex-1 relative">
         <div 
+          ref={mapRef}
           id="delivery-map"
           className="w-full h-full bg-gray-200"
         />

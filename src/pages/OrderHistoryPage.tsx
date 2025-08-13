@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/authStore'
@@ -11,22 +10,22 @@ import { toast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
 
 interface Order {
-  id: string
-  profile_id: string
-  total_amount: number
-  delivery_location_name: string
-  status: string
-  ordered_at: string
-  created_at: string
-  updated_at: string
+  order_id: number;
+  customer_profile_id: string;
+  total_amount: number;
+  delivery_location_name: string;
+  status: string;
+  ordered_at: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface OrderItem {
-  id: string
-  order_id: string
-  product_name_at_purchase: string
-  quantity: number
-  price_at_purchase: number
+  order_item_id: number;
+  order_id: number;
+  product_name_at_purchase: string;
+  quantity: number;
+  price_at_purchase: number;
 }
 
 const OrderHistoryPage = () => {
@@ -34,9 +33,9 @@ const OrderHistoryPage = () => {
   const { user } = useAuthStore()
   const [orders, setOrders] = useState<Order[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [expandedOrder, setExpandedOrder] = useState<string | null>(null)
-  const [orderItems, setOrderItems] = useState<{ [key: string]: OrderItem[] }>({})
-  const [loadingItems, setLoadingItems] = useState<{ [key: string]: boolean }>({})
+  const [expandedOrder, setExpandedOrder] = useState<number | null>(null)
+  const [orderItems, setOrderItems] = useState<{ [key: number]: OrderItem[] }>({})
+  const [loadingItems, setLoadingItems] = useState<{ [key: number]: boolean }>({})
 
   useEffect(() => {
     if (!user) {
@@ -56,7 +55,7 @@ const OrderHistoryPage = () => {
       const { data, error } = await supabase
         .from('orders')
         .select('*')
-        .eq('profile_id', user.id)
+        .eq('customer_profile_id', user.id)
         .order('ordered_at', { ascending: false })
 
       if (error) {
@@ -78,7 +77,7 @@ const OrderHistoryPage = () => {
     }
   }
 
-  const fetchOrderItems = async (orderId: string) => {
+  const fetchOrderItems = async (orderId: number) => {
     if (orderItems[orderId]) {
       return // Already fetched
     }
@@ -111,7 +110,7 @@ const OrderHistoryPage = () => {
     }
   }
 
-  const handleToggleOrderDetails = async (orderId: string) => {
+  const handleToggleOrderDetails = async (orderId: number) => {
     if (expandedOrder === orderId) {
       setExpandedOrder(null)
     } else {
@@ -198,14 +197,14 @@ const OrderHistoryPage = () => {
               </Card>
             ) : (
               orders.map((order) => (
-                <Card key={order.id} className="overflow-hidden">
+                <Card key={order.order_id} className="overflow-hidden">
                   <CardContent className="p-0">
                     {/* Order Summary */}
                     <div className="p-6">
                       <div className="flex justify-between items-start mb-4">
                         <div className="space-y-1">
                           <h3 className="font-semibold text-gray-900">
-                            Order #{order.id.slice(-8).toUpperCase()}
+                            Order #{order.order_id.toString().slice(-8).toUpperCase()}
                           </h3>
                           <p className="text-xl font-bold text-green-600">
                             {formatCurrency(order.total_amount)}
@@ -224,11 +223,11 @@ const OrderHistoryPage = () => {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => handleToggleOrderDetails(order.id)}
+                                  onClick={() => handleToggleOrderDetails(order.order_id)}
                                   className="flex items-center space-x-1"
                                 >
                                   <span>See Details</span>
-                                  {expandedOrder === order.id ? (
+                                  {expandedOrder === order.order_id ? (
                                     <ChevronDown className="w-4 h-4" />
                                   ) : (
                                     <ChevronRight className="w-4 h-4" />
@@ -242,7 +241,7 @@ const OrderHistoryPage = () => {
                     </div>
 
                     {/* Expanded Order Details */}
-                    {expandedOrder === order.id && (
+                    {expandedOrder === order.order_id && (
                       <div className="border-t bg-gray-50">
                         <div className="p-6 space-y-6">
                           {/* Order Information */}
@@ -266,15 +265,15 @@ const OrderHistoryPage = () => {
                               Items Ordered
                             </h4>
                             
-                            {loadingItems[order.id] ? (
+                            {loadingItems[order.order_id] ? (
                               <div className="flex items-center justify-center py-8">
                                 <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
                                 <span className="ml-2 text-gray-600">Loading items...</span>
                               </div>
                             ) : (
                               <div className="space-y-3">
-                                {orderItems[order.id]?.map((item) => (
-                                  <div key={item.id} className="flex justify-between items-center py-3 px-4 bg-white rounded-lg border">
+                                {orderItems[order.order_id]?.map((item) => (
+                                  <div key={item.order_item_id} className="flex justify-between items-center py-3 px-4 bg-white rounded-lg border">
                                     <div className="flex-1">
                                       <h5 className="font-medium text-gray-900">{item.product_name_at_purchase}</h5>
                                       <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>

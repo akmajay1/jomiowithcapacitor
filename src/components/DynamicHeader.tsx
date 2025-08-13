@@ -1,22 +1,19 @@
-
 import { useEffect, useState } from 'react'
 import { Search, User, ShoppingCart, X } from 'lucide-react'
 import { useHomeStore } from '@/stores/homeStore'
 import { useAuthStore } from '@/stores/authStore'
-import { useCartStore } from '@/stores/cartStore'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { useCartStore } from '@/stores/cartStore';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Input } from './ui/input';
+import { Button } from './ui/button';
 
-interface DynamicHeaderProps {
-  onProfileClick?: () => void
-}
 
-const DynamicHeader = ({ onProfileClick }: DynamicHeaderProps) => {
+const DynamicHeader = ({ onProfileClick }: { onProfileClick: () => void }) => {
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuthStore()
   const { getItemCount } = useCartStore()
+  
   const {
     headerBackground,
     isHeaderSticky,
@@ -47,6 +44,8 @@ const DynamicHeader = ({ onProfileClick }: DynamicHeaderProps) => {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [setHeaderSticky, setShowHeaderText])
 
+  
+
   const handleSearch = (e?: React.FormEvent) => {
     if (e) e.preventDefault()
     const trimmed = localQuery.trim()
@@ -65,6 +64,8 @@ const DynamicHeader = ({ onProfileClick }: DynamicHeaderProps) => {
         ${isHeaderSticky ? 'fixed top-0 left-0 right-0 z-50' : 'relative'}
         transition-all duration-300 ease-in-out w-full
       `}
+      // Apply padding only when not sticky and on home page
+      
     >
       {/* Single Parent Container with Background */}
       <div 
